@@ -3,7 +3,7 @@ import UIKit
 
 /// Theme that only styles the syntax highlighted ranges the test is interested in.
 final class MockTheme: Theme {
-    let font: UIFont = .monospacedSystemFont(ofSize: 14, weight: .regular)
+    var font: UIFont = .monospacedSystemFont(ofSize: 14, weight: .regular)
     let textColor: UIColor = .label
     let gutterBackgroundColor: UIColor = .secondarySystemBackground
     let gutterHairlineColor: UIColor = .opaqueSeparator

@@ -303,6 +303,19 @@ open class TextView: UIScrollView {
             textInputView.showTabs = newValue
         }
     }
+    /// Shows spaces and tabs at the start of each source line. The all-line
+    /// `showSpaces` and `showTabs` options take precedence for their respective characters.
+    public var showLeadingWhitespace: Bool {
+        get { textInputView.showLeadingWhitespace }
+        set { textInputView.showLeadingWhitespace = newValue }
+    }
+    /// One vertical guide per complete indentation level, cycling through these colors.
+    /// An empty palette (the default) hides guides. Soft wraps do not repeat them.
+    /// Short gaps of empty lines continue the indentation shared by their neighbors.
+    public var indentationGuideColors: [UIColor] {
+        get { textInputView.indentationGuideColors }
+        set { textInputView.indentationGuideColors = newValue }
+    }
     /// The text view renders invisible spaces when enabled.
     ///
     /// he `spaceSymbol` is used to render spaces.

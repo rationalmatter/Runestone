@@ -186,6 +186,26 @@ final class TextInputView: UIView, UITextInput {
             layoutManager.lineSelectionDisplayType = newValue
         }
     }
+    var showLeadingWhitespace: Bool {
+        get { invisibleCharacterConfiguration.showLeadingWhitespace }
+        set {
+            guard newValue != invisibleCharacterConfiguration.showLeadingWhitespace else {
+                return
+            }
+            invisibleCharacterConfiguration.showLeadingWhitespace = newValue
+            layoutManager.setNeedsDisplayOnVisibleIndentation()
+        }
+    }
+    var indentationGuideColors: [UIColor] {
+        get { invisibleCharacterConfiguration.indentationGuideColors }
+        set {
+            guard newValue != invisibleCharacterConfiguration.indentationGuideColors else {
+                return
+            }
+            invisibleCharacterConfiguration.indentationGuideColors = newValue
+            layoutManager.setNeedsDisplayOnVisibleIndentation()
+        }
+    }
     var showTabs: Bool {
         get {
             invisibleCharacterConfiguration.showTabs
@@ -306,6 +326,12 @@ final class TextInputView: UIView, UITextInput {
         didSet {
             if indentStrategy != oldValue {
                 indentController.indentStrategy = indentStrategy
+                invisibleCharacterConfiguration.tabLength = indentStrategy.tabLength
+                if indentStrategy.tabLength != oldValue.tabLength {
+                    // Resolve the new stops now. Otherwise existing lines keep their
+                    // old stops until another line asks the controller for its width.
+                    _ = indentController.tabWidth
+                }
                 layoutManager.setNeedsLayout()
                 setNeedsLayout()
                 layoutIfNeeded()
@@ -539,6 +565,13 @@ final class TextInputView: UIView, UITextInput {
         didSet {
             if scrollViewSafeAreaInsets != oldValue {
                 layoutManager.safeAreaInsets = scrollViewSafeAreaInsets
+                // The wrapping width can change without resizing the fragment views.
+                if !indentationGuideColors.isEmpty, isLineWrappingEnabled,
+                   scrollViewSafeAreaInsets.left + scrollViewSafeAreaInsets.right != oldValue.left + oldValue.right {
+                    layoutManager.setNeedsDisplayOnVisibleIndentation()
+                    layoutManager.setNeedsLayout()
+                    setNeedsLayout()
+                }
             }
         }
     }
@@ -950,7 +983,11 @@ private extension TextInputView {
     private func applyThemeToChildren() {
         gutterWidthService.font = theme.lineNumberFont
         lineManager.estimatedLineHeight = estimatedLineHeight
-        indentController.indentFont = theme.font
+        if indentController.indentFont != theme.font {
+            indentController.indentFont = theme.font
+            // Existing lines need the new tab stops before the theme relayout.
+            _ = indentController.tabWidth
+        }
         pageGuideController.font = theme.font
         pageGuideController.guideView.hairlineWidth = theme.pageGuideHairlineWidth
         pageGuideController.guideView.hairlineColor = theme.pageGuideHairlineColor
@@ -1303,6 +1340,9 @@ extension TextInputView {
         let languageModeLineChangeSet = languageMode.textDidChange(textChange)
         lineChangeSet.union(with: languageModeLineChangeSet)
         applyLineChangesToLayoutManager(lineChangeSet)
+        if !indentationGuideColors.isEmpty {
+            layoutManager.invalidateBlankLineGuides(after: textChange)
+        }
         let updatedTextEditResult = TextEditResult(textChange: textChange, lineChangeSet: lineChangeSet)
         delegate?.textInputViewDidChange(self)
         if updatedTextEditResult.didAddOrRemoveLines {

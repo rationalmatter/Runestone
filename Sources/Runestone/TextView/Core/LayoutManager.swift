@@ -210,6 +210,51 @@ final class LayoutManager {
         }
     }
 
+    // The reuse queue discards offscreen views. Toggling a decoration only needs
+    // to refresh the fragments currently on screen, even after a long scroll.
+    func setNeedsDisplayOnVisibleIndentation() {
+        invisibleCharacterConfiguration.lastIndentationGap = nil
+        for view in lineFragmentViewReuseQueue.visibleViews.values where view.renderer?.lineFragment.index == 0 {
+            view.setNeedsDisplay()
+        }
+    }
+
+    // Only the gaps immediately above and below the changed lines can be affected.
+    func invalidateBlankLineGuides(after change: TextChange) {
+        let first = change.startLinePosition.row
+        let last = change.newEndLinePosition.row
+        // A single-line edit after a non-indent character cannot affect either gap.
+        if first == last, first == change.oldEndLinePosition.row, change.startLinePosition.column > 0 {
+            let previous = stringView.string.character(at: change.byteRange.location.utf16Length - 1)
+            if LineIndentation.Character(rawValue: previous) == nil {
+                return
+            }
+        }
+        invisibleCharacterConfiguration.lastIndentationGap = nil
+        func invalidate(from row: Int, step: Int) {
+            var index = row + step
+            guard (0 ..< lineManager.lineCount).contains(index) else {
+                return
+            }
+            var line = lineManager.line(atRow: index)
+            for _ in 0 ..< LineIndentation.maximumGap {
+                guard line.data.length == 0 else {
+                    break
+                }
+                if visibleLineIDs.contains(line.id) {
+                    lineControllerStorage[line.id]?.setNeedsDisplayOnLineFragmentViews()
+                }
+                index += step
+                guard (0 ..< lineManager.lineCount).contains(index) else {
+                    break
+                }
+                line = step < 0 ? line.previous : line.next
+            }
+        }
+        invalidate(from: first, step: -1)
+        invalidate(from: last, step: 1)
+    }
+
     func textPreview(containing needleRange: NSRange, peekLength: Int = 50) -> TextPreview? {
         let lines = lineManager.lines(in: needleRange)
         guard !lines.isEmpty else {
@@ -394,6 +439,9 @@ extension LayoutManager {
             return
         }
         let oldVisibleLineIDs = visibleLineIDs
+        if invisibleCharacterConfiguration.lastIndentationGap != nil {
+            invisibleCharacterConfiguration.lastIndentationGap = nil
+        }
         let oldVisibleLineFragmentIDs = Set(lineFragmentViewReuseQueue.visibleViews.keys)
         // Layout lines until we have filled the viewport.
         var nextLine = lineManager.line(containingYOffset: insetViewport.minY)

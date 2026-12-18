@@ -3,6 +3,7 @@ import UIKit
 
 protocol LineFragmentRendererDelegate: AnyObject {
     func string(in lineFragmentRenderer: LineFragmentRenderer) -> String?
+    func indentation(in lineFragmentRenderer: LineFragmentRenderer) -> LineIndentation?
 }
 
 final class LineFragmentRenderer {
@@ -36,10 +37,14 @@ final class LineFragmentRenderer {
         // Backgrounds of syntax highlighted ranges are decoration and are drawn first so that
         // search results and marked text are drawn on top of them.
         drawSyntaxBackgrounds(to: context, inCanvasOfSize: canvasSize)
+        let indentation = indentationToDraw()
+        if let indentation = indentation, indentation.guideCount > 0 {
+            drawGuides(indentation, to: context)
+        }
         drawHighlightedRanges(to: context, inCanvasOfSize: canvasSize)
         drawMarkedRange(to: context)
         drawInvisibleCharacters()
-        drawText(to: context)
+        drawText(to: context, indentation: indentation)
     }
 
     /// Rect to fill with the background of a syntax highlighted range.
@@ -68,6 +73,42 @@ final class LineFragmentRenderer {
 }
 
 private extension LineFragmentRenderer {
+    private func indentationToDraw() -> LineIndentation? {
+        // A soft wrap never starts another source line. In particular, spaces in
+        // a wrapped string must not be mistaken for indentation.
+        guard lineFragment.index == 0,
+              invisibleCharacterConfiguration.showLeadingWhitespace || !invisibleCharacterConfiguration.indentationGuideColors.isEmpty else {
+            return nil
+        }
+        return delegate?.indentation(in: self)
+    }
+
+    private func drawGuides(_ indentation: LineIndentation, to context: CGContext) {
+        let colors = invisibleCharacterConfiguration.indentationGuideColors
+        let scale = max(abs(context.ctm.a), 1)
+        context.saveGState()
+        for level in 0 ..< indentation.guideCount {
+            let offset = CGFloat(level) * indentation.guideSpacing
+            let x = (offset * scale).rounded() / scale
+            context.setFillColor(colors[level % colors.count].cgColor)
+            context.fill(CGRect(x: x, y: 0, width: 1, height: lineFragment.scaledSize.height))
+        }
+        context.restoreGState()
+    }
+
+    private func drawLeadingWhitespace(_ indentation: LineIndentation, to context: CGContext, baseline: CGFloat) {
+        let config = invisibleCharacterConfiguration
+        let markers = config.leadingMarkers
+        context.setFillColor(config.textColor.cgColor)
+        for (index, character) in indentation.whitespace.enumerated() {
+            if character == .tab ? config.showTabs : config.showSpaces {
+                continue
+            }
+            context.textPosition = CGPoint(x: xPosition(for: .character(index)), y: baseline)
+            CTLineDraw(character == .tab ? markers.tab : markers.space, context)
+        }
+    }
+
     private func drawSyntaxBackgrounds(to context: CGContext, inCanvasOfSize canvasSize: CGSize) {
         guard !syntaxBackgroundFragments.isEmpty else {
             return
@@ -183,12 +224,17 @@ private extension LineFragmentRenderer {
         }
     }
 
-    private func drawText(to context: CGContext) {
+    private func drawText(to context: CGContext, indentation: LineIndentation?) {
         context.saveGState()
         context.textMatrix = .identity
         context.translateBy(x: 0, y: lineFragment.scaledSize.height)
         context.scaleBy(x: 1, y: -1)
         let yPosition = lineFragment.descent + (lineFragment.scaledSize.height - lineFragment.baseSize.height) / 2
+        if let indentation = indentation, !indentation.whitespace.isEmpty {
+            context.saveGState()
+            drawLeadingWhitespace(indentation, to: context, baseline: yPosition)
+            context.restoreGState()
+        }
         context.textPosition = CGPoint(x: 0, y: yPosition)
         CTLineDraw(lineFragment.line, context)
         context.restoreGState()

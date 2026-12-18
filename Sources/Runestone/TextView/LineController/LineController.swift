@@ -482,4 +482,9 @@ extension LineController: LineFragmentControllerDelegate {
     func attributedString(in controller: LineFragmentController) -> NSAttributedString? {
         attributedString
     }
+
+    func indentation(in controller: LineFragmentController) -> LineIndentation {
+        LineIndentation(controller: self, fragment: controller.lineFragment, text: stringView.string,
+                        configuration: invisibleCharacterConfiguration)
+    }
 }
