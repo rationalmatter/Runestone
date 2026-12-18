@@ -3,6 +3,7 @@ import UIKit
 protocol LineFragmentControllerDelegate: AnyObject {
     func string(in controller: LineFragmentController) -> String?
     func attributedString(in controller: LineFragmentController) -> NSAttributedString?
+    func indentation(in controller: LineFragmentController) -> LineIndentation
 }
 
 final class LineFragmentController {
@@ -100,5 +101,9 @@ final class LineFragmentController {
 extension LineFragmentController: LineFragmentRendererDelegate {
     func string(in lineFragmentRenderer: LineFragmentRenderer) -> String? {
         delegate?.string(in: self)
+    }
+
+    func indentation(in lineFragmentRenderer: LineFragmentRenderer) -> LineIndentation? {
+        delegate?.indentation(in: self)
     }
 }

@@ -6,10 +6,16 @@ final class InvisibleCharacterConfiguration {
             if font != oldValue {
                 _lineBreakSymbolSize = nil
                 _softLineBreakSymbolSize = nil
+                _leadingMarkers = nil
             }
         }
     }
     var textColor: UIColor = .label
+    var showLeadingWhitespace = false
+    var indentationGuideColors: [UIColor] = []
+    var tabLength = 2
+    // One gap within this display pass. Do not retain document nodes or text.
+    var lastIndentationGap: LineIndentation.Gap?
     var showTabs = false
     var showSpaces = false
     var showNonBreakingSpaces = false
@@ -27,8 +33,12 @@ final class InvisibleCharacterConfiguration {
             }
         }
     }
-    var tabSymbol = "\u{25b8}"
-    var spaceSymbol = "\u{00b7}"
+    var tabSymbol = "\u{25b8}" {
+        didSet { _leadingMarkers = nil }
+    }
+    var spaceSymbol = "\u{00b7}" {
+        didSet { _leadingMarkers = nil }
+    }
     var nonBreakingSpaceSymbol = "\u{00b7}"
     var lineBreakSymbol = "\u{00ac}" {
         didSet {
@@ -82,4 +92,25 @@ final class InvisibleCharacterConfiguration {
 
     private var _lineBreakSymbolSize: CGSize?
     private var _softLineBreakSymbolSize: CGSize?
+
+    // Typeset each leading marker once per font and symbol, using the current
+    // drawing color so changes in appearance don't require a new CTLine.
+    private var _leadingMarkers: (space: CTLine, tab: CTLine)?
+
+    var leadingMarkers: (space: CTLine, tab: CTLine) {
+        if let markers = _leadingMarkers {
+            return markers
+        }
+        let markers = (makeMarker(spaceSymbol), makeMarker(tabSymbol))
+        _leadingMarkers = markers
+        return markers
+    }
+
+    private func makeMarker(_ symbol: String) -> CTLine {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true
+        ]
+        return CTLineCreateWithAttributedString(NSAttributedString(string: symbol, attributes: attributes))
+    }
 }
