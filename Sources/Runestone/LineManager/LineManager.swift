@@ -306,6 +306,8 @@ private extension LineManager {
             let lastChar = getCharacter(at: Int(line.location) + newTotalLength - 1)
             if lastChar == Symbol.carriageReturn {
                 line.data.delimiterLength = 1
+            } else if let lastChar, Symbol.unicodeLineBreaks.contains(lastChar) {
+                line.data.delimiterLength = 1
             } else if lastChar == Symbol.lineFeed {
                 if newTotalLength >= 2 && getCharacter(at: Int(line.location) + newTotalLength - 2) == Symbol.carriageReturn {
                     line.data.delimiterLength = 2
@@ -316,6 +318,8 @@ private extension LineManager {
                     documentLineTree.remove(line)
                     let otherChangeSet = setLength(of: previousLine, to: previousLine.value + 1, newLine: &newLine)
                     changeSet.union(with: otherChangeSet)
+                    // The line is gone, so newLine must stay the previous line set by the call above.
+                    return changeSet
                 } else {
                     line.data.delimiterLength = 1
                 }
