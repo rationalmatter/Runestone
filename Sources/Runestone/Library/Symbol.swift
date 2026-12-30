@@ -14,6 +14,8 @@ enum Symbol {
     static let lineFeed = String(Self.Character.lineFeed)
     static let carriageReturn = String(Self.Character.carriageReturn)
     static let carriageReturnLineFeed = String(Self.Character.carriageReturnLineFeed)
+    /// The line breaks besides line feed and carriage return, each one character long.
+    static let unicodeLineBreaks: Set<String> = ["\u{85}", "\u{2028}", "\u{2029}"]
     static let tab = String(Self.Character.tab)
     static let space = String(Self.Character.space)
 }

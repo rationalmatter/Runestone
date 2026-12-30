@@ -77,10 +77,7 @@ extension TreeSitterLanguageLayer {
         if let oldTree = oldTree, let newTree = tree {
             let changedRanges = oldTree.rangesChanged(comparingTo: newTree)
             for changedRange in changedRanges {
-                let startRow = Int(changedRange.startPoint.row)
-                let endRow = Int(changedRange.endPoint.row)
-                for row in startRow ... endRow {
-                    let line = lineManager.line(atRow: row)
+                for line in lines(in: changedRange) {
                     lineChangeSet.markLineEdited(line)
                 }
             }
@@ -88,6 +85,14 @@ extension TreeSitterLanguageLayer {
         let childLineChangeSet = updateChildLayers(applying: edit)
         lineChangeSet.union(with: childLineChangeSet)
         return lineChangeSet
+    }
+
+    /// Looks the lines up by bytes, not by the rows of the range. Tree-sitter only counts line feeds as line breaks but the line manager
+    /// also counts U+2028, U+2029, U+0085 and carriage returns. When a text contains any of those, the rows can point at other lines and
+    /// a range can even end on an earlier row than it starts on.
+    private func lines(in textRange: TreeSitterTextRange) -> [DocumentLineNode] {
+        let range = NSRange(ByteRange(from: textRange.startByte, to: textRange.endByte))
+        return lineManager.lines(in: range.capped(to: NSRange(location: 0, length: stringView.string.length)))
     }
 
     private func prepareParser(toParse ranges: [TreeSitterTextRange]) {
